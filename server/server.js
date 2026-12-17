@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS clan_members(id INTEGER PRIMARY KEY AUTOINCREMENT, cl
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, balance REAL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER, buyer_id INTEGER, seller_id INTEGER, amount REAL, status TEXT DEFAULT 'escrow', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS error_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT, stack TEXT, url TEXT, user_id INTEGER, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER);
 `;
 db.exec(SCHEMA);
@@ -111,7 +112,7 @@ function sessionUser(token) { if (!token) return null; const s = db.prepare('SEL
 function tokenOf(req, body) { const h = req.headers['authorization'] || ''; if (h.startsWith('Bearer ')) return h.slice(7); return (body && body.token) || ''; }
 
 const DANGEROUS = /\b(ATTACH|DETACH|PRAGMA|VACUUM|ALTER|DROP|REINDEX)\b/i;
-const ANON_BLOCKED = /\b(pass|sessions|messages|notifications|wallet|orders|admin_logs|transactions|reports|blocks)\b/i;
+const ANON_BLOCKED = /\b(pass|sessions|messages|notifications|wallet|orders|admin_logs|transactions|reports|blocks|error_logs)\b/i;
 function hasMultiple(sql) { return /;\s*\S/.test(sql.replace(/;\s*$/, '')); }
 
 function runSQL(sql, args, { allowDDL = false } = {}) {
@@ -207,10 +208,40 @@ function api(req, res, route, body) {
     db.prepare('INSERT INTO notifications(user_id,type,text,read,created_at) VALUES(?,?,?,0,?)').run(Number(body.uid), String(body.type || 'sistem'), String(body.text || ''), Date.now());
     return send({ ok:true });
   }
+  if (route === 'log-error') {
+    db.prepare('INSERT INTO error_logs(message,stack,url,user_id,created_at) VALUES(?,?,?,?,?)')
+      .run(String(body.message || '').slice(0, 500), String(body.stack || '').slice(0, 4000), String(body.url || '').slice(0, 500), Number(body.user_id) || 0, Date.now());
+    return send({ ok:true });
+  }
   if (route === 'health') {
     return send({ ok:true, users: db.prepare('SELECT COUNT(*) c FROM users').get().c, games: db.prepare('SELECT COUNT(*) c FROM games').get().c, listings: db.prepare('SELECT COUNT(*) c FROM listings').get().c });
   }
   return send({ ok:false, error:'bilinmeyen uçnokta' }, 404);
+}
+
+/* ---------------- AI köprüsü (sunucu tarafı anahtar) ---------------- */
+async function aiHandler(req, res, body) {
+  const send = (o, code=200) => { try { res.writeHead(code, { 'content-type':'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); } catch (_) {} };
+  const key = process.env.GV_AI_API_KEY;
+  if (!key) return send({ ok:false, error:'GV_AI_API_KEY tanımlı değil. Sunucu ortamına OpenAI uyumlu bir API anahtarı ekleyin.' }, 503);
+  const base = String(process.env.GV_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const model = process.env.GV_AI_MODEL || 'gpt-4o-mini';
+  const sys = 'Sen GAMEVAULT oyun platformunun Türkçe asistanısın. Kısa, net ve güvenli yanıt ver. Çalıntı hesap, yetkisiz hesap/içerik satışı veya dolandırıcılık isteklerini nazikçe reddet. Takas kuralları: %10 satıcı komisyonu, emanet sistemi, teslim onayı ve itiraz süreci.';
+  const msgs = Array.isArray(body.messages) ? body.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-12) : [];
+  if (!msgs.length) return send({ ok:false, error:'Mesaj gerekli.' }, 400);
+  try {
+    const r = await fetch(base + '/chat/completions', {
+      method:'POST',
+      headers:{ 'content-type':'application/json', 'authorization':'Bearer ' + key },
+      body: JSON.stringify({ model, messages:[{ role:'system', content: sys }, ...msgs], max_tokens: 700 })
+    });
+    const d = await r.json().catch(() => ({}));
+    const reply = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+    if (!reply) return send({ ok:false, error:(d && d.error && d.error.message) || ('AI yanıt vermedi (HTTP ' + r.status + ')') }, 502);
+    return send({ ok:true, reply });
+  } catch (e) {
+    return send({ ok:false, error:'AI isteği başarısız: ' + e.message }, 502);
+  }
 }
 
 /* ---------------- statik dosyalar ---------------- */
@@ -229,7 +260,7 @@ const server = http.createServer((req, res) => {
   if (p.startsWith('/api/')) {
     let raw = '';
     req.on('data', (c) => { raw += c; if (raw.length > 2e6) req.destroy(); });
-    req.on('end', () => { let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (_) {} api(req, res, p.slice(5), body); });
+    req.on('end', () => { let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (_) {} const route = p.slice(5); if (route === 'ai') aiHandler(req, res, body); else api(req, res, route, body); });
     return;
   }
   if (p === '/' || p === '/index.html') return serveFile(res, path.join(PUBLIC_DIR, 'index.html'));

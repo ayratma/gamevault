@@ -37,6 +37,25 @@ cd web && python3 -m http.server 8080
    ```
 3. Actions imzalı APK'yı derler ve **Releases** sayfasına ekler.
 
+
+## AI Asistan ve Canlı İzleme
+
+- Uygulamadaki **AI Asistan** (`#/ai`) ve yönetici panelindeki **İzleme → AI ile Analiz Et** özelliği, `POST /api/ai` ucunu kullanır.
+- Sunucuda OpenAI uyumlu bir anahtar tanımlayın (anahtar asla APK/istemciye gömülmez):
+  ```bash
+  GV_AI_API_KEY=sk-... GV_AI_MODEL=gpt-4o-mini GV_AI_BASE_URL=https://api.openai.com/v1 node server.js
+  ```
+- Anahtar yoksa AI ucu açıklayıcı bir hata döndürür; uygulamanın geri kalanı çalışmaya devam eder.
+- İstemci tarafındaki JavaScript hataları `POST /api/log-error` ile sunucuya yazılır; yönetici **İzleme** sekmesinde görür.
+- AI önerileri otomatik olarak kod değiştirmez; düzeltmeler gözden geçirilip commit/tag ile yayınlanır.
+
+## Güvenli Takas (Emanet)
+
+- Alıcının ödemesi **emanette** tutulur; alıcı "Teslim Aldım" diyene kadar satıcıya geçmez.
+- Alıcı teslim öncesi iptal edebilir veya "Sorun Bildir" ile **itiraz** açabilir; itirazlar yönetici panelindeki **Emanet** sekmesinden serbest bırakılır ya da iade edilir.
+- Başarılı satışta satıcıdan %10 komisyon kesilir. Ayrıntılı kurallar uygulamada `#/trade-terms` sayfasındadır.
+- Çalıntı hesap / yetkisiz satış yasaktır.
+
 ## Güvenlik notları
 
 - `release.jks`, şifreler ve `.env` **asla** repoya eklenmez.
