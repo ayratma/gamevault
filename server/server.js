@@ -12,7 +12,7 @@ const { DatabaseSync } = require('node:sqlite');
 const PORT = Number(process.env.GV_PORT || 8090);
 const HOST = process.env.GV_HOST || '0.0.0.0';
 const ROOT = __dirname;
-const SITE_DIR = process.env.GV_SITE || '/workspace/gamevault-site';
+const SITE_DIR = process.env.GV_SITE || (fs.existsSync(path.join(ROOT, '..', 'web')) ? path.join(ROOT, '..', 'web') : '/workspace/gamevault-site');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -220,14 +220,48 @@ function api(req, res, route, body) {
 }
 
 /* ---------------- AI köprüsü (sunucu tarafı anahtar) ---------------- */
+function localAI(q) {
+  var t = String(q || '').toLocaleLowerCase('tr');
+  var has = function () { for (var i = 0; i < arguments.length; i++) if (t.indexOf(arguments[i]) >= 0) return true; return false; };
+  if (!t.trim()) return 'Bir soru yaz; örneğin: "Güvenli takas nasıl çalışır?", "XP nasıl kazanırım?", "İlan nasıl açarım?"';
+  if (has('merhaba', 'selam', 'günaydın', 'iyi akşam', 'hey', 'alo')) return 'Merhaba! Ben GAMEVAULT asistanı. Oyunlar, pazar, güvenli takas, XP ve site kullanımı hakkında yardımcı olabilirim.';
+  if (has('hata', 'bug', 'çalışmıyor', 'bozuk', 'açılmıyor', 'donuyor', 'no such', 'undefined', 'null', 'sqlite', 'network', 'fetch', 'failed', 'error', 'stack')) {
+    var tips = ['Sayfayı yenileyip tekrar dene (uygulamada menüden çıkıp aç).', 'Giriş oturumunun geçerli olduğundan emin ol; gerekliyse çıkış yapıp yeniden giriş yap.', 'İnternet/sunucu bağlantısını kontrol et; uygulama sunucuya ulaşamazsa çevrimdışı moda geçer.', 'Emin değilsen hata metnini yönetici panelindeki İzleme sekmesinden kontrol et.'];
+    if (has('no such column', 'no such table')) tips.unshift('Veritabanı şeması eski görünüyor. Uygulamayı güncelle veya yöneticiden tablo/şema güncellemesini iste.');
+    if (has('fetch', 'network', 'failed')) tips.unshift('Sunucu adresi (GV_SERVER_URL) erişilebilir mi kontrol et; yerel ağdaysa 8090 portu açık olmalı.');
+    if (has('token', 'oturum', '401', '403', 'giriş')) tips.unshift('Oturum süresi dolmuş olabilir: çıkış → yeniden giriş dene.');
+    return 'Olası hata analizi:\n• ' + tips.join('\n• ');
+  }
+  if (has('takas', 'emanet', 'escrow', 'iade', 'itiraz', 'sorun bildir', 'satın alma', 'satın al')) return 'Güvenli takas (emanet):\n1) Alıcı ödemeyi yapar, para emanette tutulur.\n2) Satıcı ürün/hizmeti teslim eder.\n3) Alıcı "Teslim Aldım" derse satıcıya aktarılır (%10 komisyon kesilir).\n4) Teslim edilmezse alıcı "İptal" ile iade alır veya "Sorun Bildir" ile itiraz açar; yönetim Emanet sekmesinden serbest bırakır ya da iade eder.\nAyrıntılar: Cüzdan → Güvenli takas kuralları.';
+  if (has('komisyon', 'kesinti', 'ücret', 'ücreti')) return 'Başarılı satışta satıcıdan %10 hizmet bedeli kesilir; alıcıdan ek ücret alınmaz. İade edilen siparişte kesinti yapılmaz.';
+  if (has('xp', 'seviye', 'level', 'puan', 'rütbe')) return 'XP kazanma yolları: ilan oluşturma +20, rehber onayı +100, yorum +5, beğeni +2, günlük giriş +10, turnuvaya katılım +100, birini takip +10, klan kurma +25. Seviyen XP arttıkça yükselir.';
+  if (has('ilan', 'satış', 'satmak', 'pazar', 'marketplace')) return 'İlan açmak için: Pazar → "+ İlan Oluştur" → başlık, açıklama, fiyat, kategori, oyun ve teslimat yöntemini gir → "İlanı Yayınla". Yayınlamak +20 XP kazandırır. Çalıntı hesap ve yetkisiz satış yasaktır.';
+  if (has('rehber', 'guide', 'makale')) return 'Rehber yazmak için: Rehberler → "+ Rehber Yaz" → oyun seç, başlık ve içerik yaz → gönder. Yönetici onayından sonra yayınlanır ve +100 XP kazanırsın.';
+  if (has('turnuva', 'tournament')) return 'Turnuvalar sayfasından aktif turnuvaya katılabilirsin; katılım +100 XP verir. Kurallar ve ödül turnuva detayında yazar.';
+  if (has('klan', 'clan')) return 'Klanlar sayfasından klan kurabilir (+25 XP) veya mevcut bir klana katılabilirsin.';
+  if (has('mesaj', 'sohbet', 'chat')) return 'Mesajlar sayfasında kişi seçerek yazışabilirsin. Sohbet listesi son mesajlara göre güncellenir; okunmamış mesajlar otomatik okundu işaretlenir.';
+  if (has('şifre', 'parola', 'password', 'hesap')) return 'Şifre değiştirmek için Ayarlar → Güvenlik bölümünü kullan. Mevcut şifreni bilmiyorsan yöneticiyle iletişime geç.';
+  if (has('window', 'pencere', 'bilgisayar', 'pc', 'masaüstü')) return 'Windows sürümü: GitHub Releases sayfasından gamevault-windows.zip dosyasını indir, klasöre çıkar ve GAMEVAULT.bat dosyasını çalıştır. Tarayıcıda yerel sunucu (127.0.0.1:8090) açılır, veriler bilgisayarında saklanır.';
+  if (has('android', 'apk', 'telefon', 'mobil', 'kurulum')) return 'Android kurulumu: Releases sayfasından app-release.apk indir, aç ve "bilinmeyen kaynaklara izin ver" uyarısını onayla. Uygulama çevrimdışı da çalışır; sunucu adresi ayarlıysa canlı verileri kullanır.';
+  if (has('ödeme', 'para', 'bakiye', 'yükle', 'iyzico', 'stripe', 'kart')) return 'Cüzdan → Bakiye Yükle ile bakiye ekleyebilirsin. Şu an test/sandbox modu etkin: gerçek para çekilmez. Gerçek ödeme için iyzico/Stripe anahtarları sunucuda yapılandırılmalıdır.';
+  if (has('güvenlik', 'dolandır', 'çalıntı', 'yasak', 'kural')) return 'Yasaklar: çalıntı hesap, yetkisiz hesap/içerik satışı, dolandırıcılık ve oyun kullanım şartlarına aykırı ilanlar. Tespit edilirse içerik kaldırılır, hesap kapatılır. Alışverişlerini yalnızca emanet sistemi üzerinden yap.';
+  if (has('admin', 'yönetici', 'panel', 'moderasyon')) return 'Yönetici panelinde kullanıcılar, içerik/rehber onayı, şikâyetler, emanet işlemleri, canlı hata izleme, işlem kayıtları ve site ayarları bulunur.';
+  if (has('ai', 'yapay zeka', 'asistan', 'bot')) return 'Ben GAMEVAULT asistanıyım. API anahtarı tanımlıysa gelişmiş dil modeliyle, tanımlı değilse yerleşik bilgi tabanıyla yanıt veririm. Hata metnini yazarsan olası nedenini ve çözümünü söyleyebilirim.';
+  return 'Bunu tam anlayamadım. Şunları deneyebilirsin: "Güvenli takas nasıl çalışır?", "Komisyon ne kadar?", "XP nasıl kazanırım?", "İlan nasıl açarım?", "Hata alıyorum: <hata metni>", "Windows sürümü nasıl kurulur?"';
+}
+
 async function aiHandler(req, res, body) {
   const send = (o, code=200) => { try { res.writeHead(code, { 'content-type':'application/json; charset=utf-8' }); res.end(JSON.stringify(o)); } catch (_) {} };
   const key = process.env.GV_AI_API_KEY;
-  if (!key) return send({ ok:false, error:'GV_AI_API_KEY tanımlı değil. Sunucu ortamına OpenAI uyumlu bir API anahtarı ekleyin.' }, 503);
+  const msgs0 = Array.isArray(body.messages) ? body.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-12) : [];
+  if (!key) {
+    const lastUser = [...msgs0].reverse().find(m => m.role === 'user');
+    return send({ ok:true, offline:true, reply: localAI(lastUser ? lastUser.content : '') });
+  }
   const base = String(process.env.GV_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const model = process.env.GV_AI_MODEL || 'gpt-4o-mini';
   const sys = 'Sen GAMEVAULT oyun platformunun Türkçe asistanısın. Kısa, net ve güvenli yanıt ver. Çalıntı hesap, yetkisiz hesap/içerik satışı veya dolandırıcılık isteklerini nazikçe reddet. Takas kuralları: %10 satıcı komisyonu, emanet sistemi, teslim onayı ve itiraz süreci.';
-  const msgs = Array.isArray(body.messages) ? body.messages.filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').slice(-12) : [];
+  const msgs = msgs0;
   if (!msgs.length) return send({ ok:false, error:'Mesaj gerekli.' }, 400);
   try {
     const r = await fetch(base + '/chat/completions', {

@@ -1,0 +1,14 @@
+{
+  "name": "GAMEVAULT — Oyun Dünyasının Merkezi",
+  "short_name": "GAMEVAULT",
+  "description": "Oyunlar, rehberler, pazar, güvenli takas ve topluluk.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#08090c",
+  "theme_color": "#DC2626",
+  "lang": "tr",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

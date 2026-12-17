@@ -66,3 +66,34 @@ jobs:
           files: |
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
+
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Node.js for Windows
+        run: |
+          VER=$(curl -s https://nodejs.org/dist/latest-v24.x/ | grep -o 'node-v[0-9.]*-win-x64.zip' | head -1)
+          echo "Node Windows paketi: $VER"
+          curl -sL -o node-win.zip "https://nodejs.org/dist/latest-v24.x/$VER"
+          mkdir -p windows-bin
+          unzip -j node-win.zip '*/node.exe' -d windows-bin
+          ls -la windows-bin
+
+      - name: Package GAMEVAULT for Windows
+        env:
+          NODE_EXE: ${{ github.workspace }}/windows-bin/node.exe
+        run: bash windows/package.sh
+
+      - name: Upload Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gamevault-windows
+          path: dist/gamevault-windows.zip
+
+      - name: Attach Windows ZIP to GitHub Release (tag push)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/gamevault-windows.zip

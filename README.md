@@ -56,6 +56,17 @@ cd web && python3 -m http.server 8080
 - Başarılı satışta satıcıdan %10 komisyon kesilir. Ayrıntılı kurallar uygulamada `#/trade-terms` sayfasındadır.
 - Çalıntı hesap / yetkisiz satış yasaktır.
 
+
+## Sürüm 1.2 — Masaüstü (Windows) ve yeni özellikler
+
+- **Windows sürümü:** GitHub Releases → `gamevault-windows.zip` indir, klasöre çıkar, `GAMEVAULT.bat` çalıştır. `node.exe` pakete dahildir; tarayıcıda `http://127.0.0.1:8090` açılır, veriler `server/data/gamevault.db` içinde kalır.
+- **AI Asistan API anahtarı olmadan:** Sunucuda `GV_AI_API_KEY` yoksa `/api/ai` ve uygulama yerleşik bilgi tabanı ile yanıt verir (takas, komisyon, XP, ilan, hata analizi...). Anahtar varsa gelişmiş model kullanılır.
+- **Modern menü:** gruplu kenar çubuğu, mobil alt gezinme çubuğu, çekmece arka planı (scrim) ve otomatik kapanma, bildirim rozetleri, kullanıcı kartı.
+- **Komut paleti:** `Ctrl+K` (mobilde ⌘K) ile sayfa/oyun/ilan/rehber/kullanıcı ara.
+- Tema (koyu/açık), 6 vurgu rengi, kompakt görünüm, hareketi azaltma; Ayarlar → Görünüm.
+- Favoriler sayfası, pazar/oyun sıralama, son gezilen oyunlar, verilerini JSON kopyalama, PWA (manifest + service worker).
+- Düzeltme: mobilde menü çekmecesi sayfa değişince kapanmıyordu; artık rota değişiminde, arka plana dokununca ve Esc ile kapanır.
+
 ## Güvenlik notları
 
 - `release.jks`, şifreler ve `.env` **asla** repoya eklenmez.

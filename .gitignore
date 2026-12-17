@@ -4,6 +4,8 @@ android/build/
 android/app/build/
 android/local.properties
 server/data/
+dist/
+node-win.zip
 *.log
 
 # secrets — ASLA commit etmeyin
