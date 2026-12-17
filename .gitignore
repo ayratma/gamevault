@@ -1,0 +1,19 @@
+# build / runtime
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+server/data/
+*.log
+
+# secrets — ASLA commit etmeyin
+*.jks
+*.keystore
+.env
+.env.*
+CREDENTIALS.txt
+
+# OS / IDE
+.DS_Store
+.idea/
+*.iml

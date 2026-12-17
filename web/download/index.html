@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GAMEVAULT — Uygulamayı İndir</title>
+<style>
+:root{--bg:#090909;--card:#181818;--surface:#252525;--accent:#DC2626;--text:#f5f5f5;--muted:#a3a3a3;--line:#333}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
+.brand{font-weight:900;font-size:30px;letter-spacing:-1px;margin-bottom:4px}.brand span{color:var(--accent)}
+p{color:var(--muted);line-height:1.6;font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#fff;border-radius:12px;padding:15px 26px;font-weight:700;font-size:16px;text-decoration:none;width:100%;margin-top:18px}
+.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--text);margin-top:10px}
+.meta{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
+.tag{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:12px;color:var(--muted)}
+.note{margin-top:18px;font-size:12px;color:var(--muted);text-align:left;background:#101010;border:1px solid var(--line);border-radius:12px;padding:12px;line-height:1.6}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="brand">GAME<span>VAULT</span></div>
+  <p>Oyun dünyasının tek merkezi — Android uygulaması. Site ile birebir aynı arayüz.</p>
+  <a class="btn" href="gamevault.apk" download>⬇ APK İndir (Android)</a>
+  <a class="btn ghost" href="../">🌐 Web Sitesini Aç</a>
+  <div class="meta">
+    <span class="tag">Android 7.0+</span>
+    <span class="tag">WebView + SQLite</span>
+    <span class="tag">v1.0</span>
+  </div>
+  <div class="note">
+    Kurulum: İndirdikten sonra dosyayı açın. “Bilinmeyen kaynaklara izin ver” uyarısını onaylayın.
+    Uygulama verileri cihazınızda saklanır.
+  </div>
+</div>
+</body>
+</html>

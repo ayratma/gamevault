@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application'
+}
+
+def gvUrl = project.findProperty("GV_SERVER_URL") ?: "http://127.0.0.1:8090/"
+def ksFile = System.getenv("GV_KEYSTORE_FILE")
+
+android {
+    namespace 'com.gamevault.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.gamevault.app"
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+        buildConfigField "String", "SERVER_URL", "\"${gvUrl}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword System.getenv("GV_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("GV_KEY_ALIAS")
+                keyPassword System.getenv("GV_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig ksFile ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
