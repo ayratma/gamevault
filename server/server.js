@@ -340,7 +340,7 @@ function api(req, res, route, body) {
           if (v.verified) db.prepare('UPDATE users SET roblox_verified=1, roblox_code=? WHERE id=?').run('', sess.id);
           db.prepare('INSERT INTO ai_verifications(user_id,kind,target,score,verdict,risk,reasons,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
             .run(sess.id, 'roblox', '@' + u.roblox_username, v.score, v.verified ? 'verified' : 'rejected', v.risk, JSON.stringify(v.reasons), v.source, Date.now());
-          return send({ ok: true, ...v });
+          return send({ ok: true, ...v, profile: { displayName: info.displayName || '', description: info.description || '' } });
         }
         if (kind === 'trade') {
           const data = { have: String(body.have || '').slice(0, 120), want: String(body.want || '').slice(0, 120), note: String(body.note || '').slice(0, 600) };
