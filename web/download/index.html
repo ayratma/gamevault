@@ -2,39 +2,45 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>GAMEVAULT — Uygulamayı İndir</title>
+<meta name="theme-color" content="#07070f">
 <style>
-:root{--bg:#090909;--card:#181818;--surface:#252525;--accent:#DC2626;--text:#f5f5f5;--muted:#a3a3a3;--line:#333}
+:root{--bg:#07070f;--card:#111120;--surface:#1c1c34;--accent:#7c5cff;--accent2:#22d3ee;--text:#f3f3fb;--muted:#9696b6;--line:rgba(255,255,255,.09)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:32px;max-width:460px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.5);text-align:center}
-.brand{font-weight:900;font-size:30px;letter-spacing:-1px;margin-bottom:4px}.brand span{color:var(--accent)}
-p{color:var(--muted);line-height:1.6;font-size:14px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:#fff;border-radius:12px;padding:15px 26px;font-weight:700;font-size:16px;text-decoration:none;width:100%;margin-top:18px}
-.btn.ghost{background:var(--surface);border:1px solid var(--line);color:var(--text);margin-top:10px}
-.meta{display:flex;gap:8px;justify-content:center;margin-top:16px;flex-wrap:wrap}
-.tag{background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:12px;color:var(--muted)}
-.note{margin-top:18px;font-size:12px;color:var(--muted);text-align:left;background:#101010;border:1px solid var(--line);border-radius:12px;padding:12px;line-height:1.6}
+body{margin:0;min-height:100vh;background:radial-gradient(700px 480px at 10% 0%,rgba(124,92,255,.28),transparent 65%),radial-gradient(600px 420px at 100% 100%,rgba(34,211,238,.14),transparent 70%),var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{position:relative;background:linear-gradient(180deg,#15152a,#101020);border:1px solid rgba(124,92,255,.35);border-radius:28px;padding:36px 32px;max-width:480px;width:100%;box-shadow:0 30px 80px -20px rgba(0,0,0,.8),0 0 60px -30px rgba(124,92,255,.8);text-align:center;overflow:hidden}
+.card:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px);background-size:42px 42px;-webkit-mask-image:radial-gradient(circle at 50% 0%,#000,transparent 70%);mask-image:radial-gradient(circle at 50% 0%,#000,transparent 70%);pointer-events:none}
+.card>*{position:relative}
+.logo{display:inline-flex;align-items:center;gap:11px;font-weight:900;font-size:28px;letter-spacing:-.04em;margin-bottom:6px}
+.mark{width:46px;height:46px;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(140deg,#a78bfa,#7c5cff 55%,#4c1d95);box-shadow:0 10px 26px -8px #7c5cff}
+.logo span span{color:var(--accent)}
+h1{font-size:22px;letter-spacing:-.02em;margin:14px 0 6px}
+p{color:var(--muted);line-height:1.65;font-size:14px;margin:0 auto;max-width:380px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;background:linear-gradient(135deg,#9b85ff,#7c5cff 50%,#5b3fe0);color:#fff;border-radius:14px;padding:15px 24px;font-weight:750;font-size:15px;text-decoration:none;width:100%;margin-top:14px;border:1px solid rgba(167,139,250,.65);box-shadow:0 10px 26px -10px rgba(124,92,255,.9);transition:transform .15s,filter .15s}
+.btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.btn.ghost{background:rgba(255,255,255,.05);border:1px solid var(--line);box-shadow:none;color:var(--text);font-size:14px;padding:13px 20px}
+.btn.ghost:hover{background:rgba(255,255,255,.09);border-color:rgba(124,92,255,.45)}
+.meta{display:flex;gap:8px;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.tag{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:99px;padding:5px 12px;font-size:11px;font-weight:600;color:var(--muted)}
+.note{margin-top:20px;font-size:12px;color:var(--muted);text-align:left;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px;padding:13px 15px;line-height:1.65}
 </style>
 </head>
 <body>
 <div class="card">
-  <div class="brand">GAME<span>VAULT</span></div>
+  <div class="logo"><span class="mark"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span><span>GAME<span>VAULT</span></span></div>
+  <h1>Uygulamayı indir</h1>
   <p>Oyun dünyasının tek merkezi — Android ve Windows sürümleri. Site ile birebir aynı arayüz.</p>
-  <a class="btn" href="https://github.com/ayratma/gamevault/releases/latest/download/app-release.apk">⬇ APK İndir (Android)</a>
-  <a class="btn ghost" href="https://github.com/ayratma/gamevault/releases/latest/download/gamevault-windows.zip">🪟 Windows Sürümü İndir (ZIP)</a>
-  <a class="btn ghost" href="../">🌐 Web Sitesini Aç</a>
+  <a class="btn" href="https://github.com/ayratma/gamevault/releases/latest/download/app-release.apk">Android APK İndir</a>
+  <a class="btn ghost" href="https://github.com/ayratma/gamevault/releases/latest/download/gamevault-windows.zip">Windows Sürümü İndir (ZIP)</a>
+  <a class="btn ghost" href="../">Web Sitesini Aç</a>
   <div class="meta">
     <span class="tag">Android 7.0+</span>
-    <span class="tag">WebView + SQLite</span>
     <span class="tag">Windows 10/11</span>
+    <span class="tag">Çevrimdışı çalışır</span>
     <span class="tag">v1.2</span>
   </div>
-  <div class="note">
-    Kurulum: İndirdikten sonra dosyayı açın. “Bilinmeyen kaynaklara izin ver” uyarısını onaylayın.
-    Uygulama verileri cihazınızda saklanır.
-  </div>
+  <div class="note">Kurulum: İndirdikten sonra dosyayı açın. “Bilinmeyen kaynaklara izin ver” uyarısını onaylayın. Uygulama verileri cihazınızda saklanır.</div>
 </div>
 </body>
 </html>
