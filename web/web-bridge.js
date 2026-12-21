@@ -147,14 +147,17 @@
   function emailOf(id) { var r = JSON.parse(q("SELECT email FROM users WHERE id=?", JSON.stringify([id]))); return r[0] ? r[0].email : ""; }
   function setUid(id) { if (id) localStorage.setItem(UID_KEY, String(id)); }
 
-  function register(u, e, p) {
+  function register(u, e, p, ro) {
     try {
       if (!u || u.trim().length < 3) return err("Kullanıcı adı en az 3 karakter olmalı.");
       if (!e || e.indexOf("@") < 0) return err("Geçerli bir e-posta girin.");
       if (!p || p.length < 6) return err("Şifre en az 6 karakter olmalı.");
+      var rbn = String(ro || "").trim();
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(rbn)) return err("Roblox kullanıcı adı zorunlu (3-20 karakter; harf, rakam, alt çizgi).");
       var ex = JSON.parse(q("SELECT id FROM users WHERE username=? OR email=?", JSON.stringify([u, e])));
       if (ex.length) return err("Bu kullanıcı adı veya e-posta zaten kayıtlı.");
-      db.run("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at) VALUES(?,?,?,'user',0,'','#DC2626',?)", [u, e, sha256(e + p), Date.now()]);
+      var code = "GV-" + ("000000" + (Math.random() * 0xFFFFFF | 0).toString(16).toUpperCase()).slice(-6);
+      db.run("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_username,roblox_display,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?)", [u, e, sha256(e + p), Date.now(), rbn, rbn, code, Date.now()]);
       var id = JSON.parse(q("SELECT id FROM users WHERE email=?", JSON.stringify([e])))[0].id;
       setUid(id);
       notify(id, "sistem", "GAMEVAULT'a hoş geldin! Profilini tamamlamayı unutma.");

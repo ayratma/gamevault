@@ -23,7 +23,7 @@
     q: function (sql, a) { return post("q", { sql: sql, args: args(a) }) || "[]"; },
     run: function (sql, a) { return post("run", { sql: sql, args: args(a) }) || '{"ok":false}'; },
     batch: function (s) { var stmts; try { stmts = JSON.parse(s); } catch (e) { stmts = []; } return post("batch", { stmts: stmts }) || '{"ok":false}'; },
-    register: function (u, e, p) { var r = post("register", { username: u, email: e, password: p }); keepToken(r); return r; },
+    register: function (u, e, p, ro) { var r = post("register", { username: u, email: e, password: p, roblox_username: ro }); keepToken(r); return r; },
     login: function (i, p) { var r = post("login", { identifier: i, password: p }); keepToken(r); return r; },
     logout: function () { var r = post("logout", {}); localStorage.removeItem(TOKEN_KEY); return r || '{"ok":true}'; },
     me: function () { return post("me", {}) || "null"; },

@@ -169,18 +169,30 @@ function api(req, res, route, body) {
     } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} return send({ ok:false, error:String(e.message) }); }
   }
   if (route === 'register') {
-    try {
-      const { username, email, password } = body;
-      if (!username || username.trim().length < 3) return send(err('Kullanıcı adı en az 3 karakter olmalı.'));
-      if (!email || !email.includes('@')) return send(err('Geçerli bir e-posta girin.'));
-      if (!password || password.length < 6) return send(err('Şifre en az 6 karakter olmalı.'));
-      if (db.prepare('SELECT id FROM users WHERE username=? OR email=?').get(username, email)) return send(err('Bu kullanıcı adı veya e-posta zaten kayıtlı.'));
-      const info = db.prepare("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at) VALUES(?,?,?,'user',0,'','#DC2626',?)").run(username, email, sha(email + password), Date.now());
-      const id = Number(info.lastInsertRowid);
-      db.prepare('INSERT INTO notifications(user_id,type,text,read,created_at) VALUES(?,?,?,0,?)').run(id, 'sistem', "GAMEVAULT'a hoş geldin! Profilini tamamlamayı unutma.", Date.now());
-      const t = newSession(id);
-      return send({ ...userObj(id), token: t });
-    } catch (e) { return send(err(String(e.message))); }
+    (async () => {
+      try {
+        const { username, email, password } = body;
+        const rbn = String(body.roblox_username || '').trim();
+        if (!username || username.trim().length < 3) return send(err('Kullanıcı adı en az 3 karakter olmalı.'));
+        if (!email || !email.includes('@')) return send(err('Geçerli bir e-posta girin.'));
+        if (!password || password.length < 6) return send(err('Şifre en az 6 karakter olmalı.'));
+        if (!/^[A-Za-z0-9_]{3,20}$/.test(rbn)) return send(err('Roblox kullanıcı adı zorunlu (3-20 karakter; harf, rakam, alt çizgi).'));
+        if (db.prepare('SELECT id FROM users WHERE username=? OR email=?').get(username, email)) return send(err('Bu kullanıcı adı veya e-posta zaten kayıtlı.'));
+        let r = null;
+        try { r = await rbResolve(rbn); }
+        catch (e) { if (/bulunamadı/.test(e.message)) return send(err('Roblox hesabı bulunamadı. Kullanıcı adını kontrol et.')); }
+        if (r && db.prepare('SELECT id FROM users WHERE roblox_id=?').get(r.id)) return send(err('Bu Roblox hesabı başka bir GAMEVAULT hesabına bağlı.'));
+        const code = 'GV-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+        const now = Date.now();
+        const info = db.prepare("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_id,roblox_username,roblox_display,roblox_avatar,roblox_verified,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?,0,?,?)")
+          .run(username, email, sha(email + password), now, r ? r.id : 0, r ? r.name : rbn, r ? r.display : rbn, r ? rbAvatarUrl(r.id) : '', code, now);
+        const id = Number(info.lastInsertRowid);
+        db.prepare('INSERT INTO notifications(user_id,type,text,read,created_at) VALUES(?,?,?,0,?)').run(id, 'sistem', "GAMEVAULT'a hoş geldin! Profilini tamamlamayı unutma.", Date.now());
+        const t = newSession(id);
+        return send({ ...userObj(id), token: t });
+      } catch (e) { return send(err(String(e.message))); }
+    })();
+    return;
   }
   if (route === 'login') {
     try {

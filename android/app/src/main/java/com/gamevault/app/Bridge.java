@@ -100,17 +100,21 @@ public class Bridge {
     }
 
     @android.webkit.JavascriptInterface
-    public String register(String username, String email, String password) {
+    public String register(String username, String email, String password, String roblox) {
         try {
             if (username == null || username.trim().length() < 3) return err("Kullanıcı adı en az 3 karakter olmalı.");
             if (email == null || !email.contains("@")) return err("Geçerli bir e-posta girin.");
             if (password == null || password.length() < 6) return err("Şifre en az 6 karakter olmalı.");
+            String rbn = roblox == null ? "" : roblox.trim();
+            if (!rbn.matches("[A-Za-z0-9_]{3,20}")) return err("Roblox kullanıcı adı zorunlu (3-20 karakter; harf, rakam, alt çizgi).");
             SQLiteDatabase db = dbh.getWritableDatabase();
             Cursor c = db.rawQuery("SELECT id FROM users WHERE username=? OR email=?", new String[]{username, email});
             if (c.moveToNext()) { c.close(); return err("Bu kullanıcı adı veya e-posta zaten kayıtlı."); }
             c.close();
-            db.execSQL("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at) VALUES(?,?,?,'user',0,'','#DC2626',?)",
-                    new Object[]{username, email, sha(email + password), System.currentTimeMillis()});
+            String code = "GV-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+            long now = System.currentTimeMillis();
+            db.execSQL("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_username,roblox_display,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?)",
+                    new Object[]{username, email, sha(email + password), now, rbn, rbn, code, now});
             Cursor c2 = db.rawQuery("SELECT id FROM users WHERE email=?", new String[]{email});
             long id = c2.moveToNext() ? c2.getLong(0) : 0;
             c2.close();
