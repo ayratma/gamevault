@@ -51,6 +51,9 @@ CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, balance REAL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER, buyer_id INTEGER, seller_id INTEGER, amount REAL, status TEXT DEFAULT 'escrow', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS error_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT, stack TEXT, url TEXT, user_id INTEGER, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trade_listings(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, item_have TEXT, item_want TEXT, rarity TEXT, description TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trade_offers(id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER, from_id INTEGER, to_id INTEGER, give_item TEXT, want_item TEXT, note TEXT, status TEXT DEFAULT 'pending', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS trade_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, offer_id INTEGER, from_id INTEGER, to_id INTEGER, text TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER);
 `;
 db.exec(SCHEMA);
@@ -82,7 +85,8 @@ const GAMES = [
  ['rainbow-six-siege','Rainbow Six Siege','Taktiksel rehine kurtarma nişancı oyunu.','PC / Konsol','FPS','Taktik,FPS,Rehine','#A3A3A3',4.4],
  ['ea-sports-fc','EA Sports FC','Futbol simülasyonu.','PC / Konsol','Spor','Futbol,Spor,Kariyer','#16A34A',4.0],
  ['roblox-bedwars','BedWars','Roblox üzerinde takım savaşı ve yatak koruma oyunu.','Roblox','Arena','Roblox,Yatak,Savaş','#8B5CF6',4.6],
- ['roblox-adopt-me','Adopt Me','Roblox evcil hayvan ve takas oyunu.','Roblox','Simülasyon','Roblox,Evcil,Takas','#EC4899',4.3]
+ ['roblox-adopt-me','Adopt Me','Roblox evcil hayvan ve takas oyunu.','Roblox','Simülasyon','Roblox,Evcil,Takas','#EC4899',4.3],
+ ['mm2','Murder Mystery 2','Roblox üzerinde katil, şerif ve masumların oynadığı gizem oyunu; bıçak ve eşya takası.','Roblox','Aksiyon','MM2,Murder Mystery,Roblox,Takas,Bıçak','#7C3AED',4.7]
 ];
 function seed() {
   const now = Date.now();

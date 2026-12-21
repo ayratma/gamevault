@@ -173,6 +173,19 @@ tr:last-child td{border-bottom:0}
 .chatbox{height:380px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;padding:14px;background:var(--card2);border:1px solid var(--line);border-radius:16px}
 .msg{max-width:78%;padding:10px 14px;border-radius:16px;background:color-mix(in srgb,var(--text) 7%,transparent);line-height:1.55;border-bottom-left-radius:5px;align-self:flex-start}
 .msg.mine{align-self:flex-end;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 85%,#fff),var(--accent));color:#fff;border-bottom-left-radius:16px;border-bottom-right-radius:5px;box-shadow:0 8px 20px -10px color-mix(in srgb,var(--accent) 80%,transparent)}
+/* ---- MM2 takas ---- */
+.trade-io{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:stretch;margin-top:14px}
+.io-box{background:color-mix(in srgb,var(--text) 4%,transparent);border:1px solid var(--line);border-radius:15px;padding:12px 14px;min-width:0}
+.io-box span{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.io-box b{display:block;margin-top:5px;font-size:15px;font-weight:750;line-height:1.3;word-break:break-word}
+.io-arrow{display:flex;align-items:center;justify-content:center;color:var(--accent);width:30px}
+.trade-chat{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.trade-chat .chatbox{height:220px}
+.trade-offer{border:1px solid var(--line);border-radius:18px;padding:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--card) 94%,#fff 3%),var(--card));box-shadow:var(--shadow);margin-bottom:14px}
+.trade-offer.acc{border-color:color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 18px 44px -20px color-mix(in srgb,var(--accent) 60%,#000)}
+.trade-offer h4{margin:0;font-size:14px}
+.trade-hero{display:flex;align-items:center;gap:12px}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:radial-gradient(520px 240px at 0% 0%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 70%),linear-gradient(150deg,var(--card2),var(--bg));border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:20px;padding:18px 20px;margin-bottom:18px}
 /* ---- command palette ---- */
 .overlay{position:fixed;inset:0;background:rgba(3,3,10,.66);backdrop-filter:blur(6px);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:12vh 14px 14px}
 .palette{width:100%;max-width:620px;background:var(--card);border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:20px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.03);overflow:hidden}
@@ -219,6 +232,8 @@ body.reduce-motion *,body.reduce-motion *:before,body.reduce-motion *:after{anim
  #toast{bottom:92px}
 }
 @media(max-width:560px){
+ .trade-io{grid-template-columns:1fr}
+ .io-arrow{width:auto;transform:rotate(90deg);padding:2px 0}
  .g2,.g3,.g4{grid-template-columns:1fr 1fr}
  .h1{font-size:25px}
  .card{padding:14px;border-radius:16px}
