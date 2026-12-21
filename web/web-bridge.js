@@ -97,20 +97,7 @@
     db.run("INSERT INTO users(id,username,email,pass,role,xp,bio,avatar,created_at) VALUES(1,'GameVaultTeam','team@gamevault.local',?,'admin',0,'GAMEVAULT resmi yönetici ekibi.','#DC2626',?)",
       [sha256("team@gamevault.local" + "GvTeam2026!"), now - 864000000]);
     var g = [
-      ["roblox", "Roblox", "Roblox, milyonlarca oyun ve deneyim sunan küresel bir oyun platformudur.", "PC / Mobil / Konsol", "Platform", "Roblox,Oyun,Platform", "#DC2626", 4.5],
-      ["blox-fruits", "Blox Fruits", "Roblox evreninde meyve güçleri, kılıçlar ve savaş stilleri üzerine kurulu macera oyunu.", "Roblox", "Macera", "Meyve,Kılıç,Haki", "#F59E0B", 4.7],
-      ["minecraft", "Minecraft", "Bloklarla inşa etme, hayatta kalma ve keşif oyunu.", "PC / Mobil / Konsol", "Hayatta Kalma", "Inşa,Redstone,Survival", "#16A34A", 4.9],
-      ["fortnite", "Fortnite", "Battle Royale, yaratıcı mod ve canlı etkinliklerle bilinen oyun.", "PC / Mobil / Konsol", "Battle Royale", "BR,Build,Skin", "#8B5CF6", 4.4],
-      ["pubg-mobile", "PUBG Mobile", "Mobil Battle Royale deneyimi.", "Mobil", "Battle Royale", "BR,Mobil,TPS", "#EAB308", 4.3],
-      ["free-fire", "Free Fire", "Hızlı tempolu mobil Battle Royale oyunu.", "Mobil", "Battle Royale", "BR,Mobil,Aksiyon", "#F97316", 4.2],
-      ["gta-v", "GTA V", "Açık dünya, hikaye ve çevrimiçi oyun modu.", "PC / Konsol", "Açık Dünya", "Hikaye,RP,Aksiyon", "#0EA5E9", 4.8],
-      ["valorant", "Valorant", "Taktiksel 5v5 nişancı oyunu.", "PC", "FPS", "Taktik,5v5,Ajan", "#EF4444", 4.6],
-      ["counter-strike-2", "Counter-Strike 2", "Klasik taktiksel nişancı serisinin yeni nesili.", "PC", "FPS", "Taktik,5v5,CS", "#F59E0B", 4.6],
-      ["league-of-legends", "League of Legends", "MOBA türünün en bilinen oyunlarından biri.", "PC", "MOBA", "MOBA,5v5,Şampiyon", "#3B82F6", 4.5],
-      ["mobile-legends", "Mobile Legends", "Mobil MOBA oyunu.", "Mobil", "MOBA", "MOBA,Mobil,5v5", "#22C55E", 4.3],
-      ["call-of-duty", "Call of Duty", "Modern savaş temalı nişancı serisi.", "PC / Mobil / Konsol", "FPS", "Savaş,BR,MP", "#A3A3A3", 4.4],
-      ["genshin-impact", "Genshin Impact", "Açık dünya rol yapma oyunu.", "PC / Mobil / Konsol", "RPG", "Anime,RPG,Keşif", "#06B6D4", 4.6],
-      ["stumble-guys", "Stumble Guys", "Engelli yarışma ve komedi temalı çok oyunculu oyun.", "Mobil / PC", "Party", "Yarışma,Party,Eğlence", "#EC4899", 4.1]
+      ["mm2", "Murder Mystery 2", "Roblox üzerinde katil, şerif ve masumların oynadığı gizem oyunu; bıçak ve eşya takası.", "Roblox", "Aksiyon", "MM2,Murder Mystery,Roblox,Takas,Bıçak", "#7C3AED", 4.7]
     ];
     for (var i = 0; i < g.length; i++)
       db.run("INSERT INTO games(slug,name,description,platform,category,tags,cover,color,rating) VALUES(?,?,?,?,?,?,?,?,?)",
