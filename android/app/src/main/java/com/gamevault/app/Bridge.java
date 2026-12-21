@@ -209,11 +209,14 @@ public class Bridge {
     private JSONObject user(long id) {
         JSONObject o = new JSONObject();
         try {
-            Cursor c = dbh.getReadableDatabase().rawQuery("SELECT id,username,email,role,xp,bio,avatar,status,created_at FROM users WHERE id=?", new String[]{String.valueOf(id)});
+            Cursor c = dbh.getReadableDatabase().rawQuery("SELECT id,username,email,role,xp,bio,avatar,status,created_at,roblox_id,roblox_username,roblox_display,roblox_avatar,roblox_verified,roblox_linked_at FROM users WHERE id=?", new String[]{String.valueOf(id)});
             if (c.moveToNext()) {
                 o.put("id", c.getLong(0)); o.put("username", c.getString(1)); o.put("email", c.getString(2));
                 o.put("role", c.getString(3)); o.put("xp", c.getLong(4)); o.put("bio", c.getString(5));
                 o.put("avatar", c.getString(6)); o.put("status", c.getString(7)); o.put("created_at", c.getLong(8));
+                o.put("roblox_id", c.getLong(9)); o.put("roblox_username", c.getString(10));
+                o.put("roblox_display", c.getString(11)); o.put("roblox_avatar", c.getString(12));
+                o.put("roblox_verified", c.getInt(13)); o.put("roblox_linked_at", c.getLong(14));
                 o.put("level", Integer.parseInt(level(c.getInt(4))));
             }
             c.close();

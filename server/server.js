@@ -15,6 +15,38 @@ const ROOT = __dirname;
 const SITE_DIR = process.env.GV_SITE || (fs.existsSync(path.join(ROOT, '..', 'web')) ? path.join(ROOT, '..', 'web') : '/workspace/gamevault-site');
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const DATA_DIR = path.join(ROOT, 'data');
+const ROBLOX_CLIENT_ID = process.env.ROBLOX_CLIENT_ID || '';
+const ROBLOX_CLIENT_SECRET = process.env.ROBLOX_CLIENT_SECRET || '';
+const ROBLOX_REDIRECT_URI = process.env.ROBLOX_REDIRECT_URI || '';
+const ROBLOX_OAUTH = !!(ROBLOX_CLIENT_ID && ROBLOX_CLIENT_SECRET && ROBLOX_REDIRECT_URI);
+const rbStates = new Map();
+async function rbJson(url, opts) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(url, Object.assign({}, opts, { signal: ctl.signal }));
+    const txt = await r.text();
+    let data; try { data = JSON.parse(txt); } catch (e) { data = { raw: txt }; }
+    if (!r.ok) throw new Error((data && data.error && (data.error.message || data.error)) || ('Roblox API hatası (' + r.status + ')'));
+    return data;
+  } finally { clearTimeout(timer); }
+}
+async function rbResolve(username) {
+  const u = String(username || '').trim();
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(u)) throw new Error('Geçerli bir Roblox kullanıcı adı gir (3-20 karakter; harf, rakam, alt çizgi).');
+  const d = await rbJson('https://users.roblox.com/v1/usernames/users', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usernames: [u], excludeBannedUsers: true }) });
+  const x = d && d.data && d.data[0];
+  if (!x) throw new Error('Roblox hesabı bulunamadı.');
+  return { id: Number(x.id), name: String(x.name || u), display: String(x.displayName || x.name || u) };
+}
+function rbAvatarUrl(id) { return 'https://www.roblox.com/headshot-thumbnail/image?userId=' + encodeURIComponent(id) + '&width=150&height=150&format=png'; }
+function rbSaveLink(uid, r, verified) {
+  const now = Date.now();
+  const code = 'GV-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  db.prepare('UPDATE users SET roblox_id=?, roblox_username=?, roblox_display=?, roblox_avatar=?, roblox_verified=?, roblox_code=?, roblox_linked_at=? WHERE id=?')
+    .run(r.id, r.name, r.display, r.avatar || rbAvatarUrl(r.id), verified ? 1 : 0, verified ? '' : code, now, uid);
+  return verified ? '' : code;
+}
 fs.mkdirSync(DATA_DIR, { recursive: true });
 
 const db = new DatabaseSync(path.join(DATA_DIR, 'gamevault.db'));
@@ -25,7 +57,7 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 
 /* ---------------- şema ---------------- */
 const SCHEMA = `
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'user', xp INTEGER DEFAULT 0, bio TEXT DEFAULT '', avatar TEXT DEFAULT '#DC2626', status TEXT DEFAULT 'active', created_at INTEGER);
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'user', xp INTEGER DEFAULT 0, bio TEXT DEFAULT '', avatar TEXT DEFAULT '#DC2626', status TEXT DEFAULT 'active', created_at INTEGER, roblox_id INTEGER DEFAULT 0, roblox_username TEXT DEFAULT '', roblox_display TEXT DEFAULT '', roblox_avatar TEXT DEFAULT '', roblox_verified INTEGER DEFAULT 0, roblox_code TEXT DEFAULT '', roblox_linked_at INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, description TEXT, platform TEXT, category TEXT, tags TEXT, cover TEXT, color TEXT, rating REAL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS guides(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, title TEXT, content TEXT, cover TEXT, status TEXT DEFAULT 'pending', views INTEGER DEFAULT 0, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, type TEXT, text TEXT, image TEXT, created_at INTEGER);
@@ -53,6 +85,8 @@ CREATE TABLE IF NOT EXISTS trade_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER);
 `;
 db.exec(SCHEMA);
+/* eski veritabanları için Roblox alanları */
+[['roblox_id','INTEGER DEFAULT 0'],['roblox_username',"TEXT DEFAULT ''"],['roblox_display',"TEXT DEFAULT ''"],['roblox_avatar',"TEXT DEFAULT ''"],['roblox_verified','INTEGER DEFAULT 0'],['roblox_code',"TEXT DEFAULT ''"],['roblox_linked_at','INTEGER DEFAULT 0']].forEach(([c,d])=>{try{db.exec('ALTER TABLE users ADD COLUMN '+c+' '+d)}catch(e){}});
 
 /* ---------------- seed (demo içerik YOK) ---------------- */
 const GAMES = [
@@ -84,9 +118,9 @@ seed();
 /* ---------------- yardımcılar ---------------- */
 function level(xp) { const t = [0,100,250,500,1000,2000,3500,5000]; let l = 1; for (let i=0;i<t.length;i++) if (xp >= t[i]) l = i+1; return Math.min(l,10); }
 function userObj(id) {
-  const r = db.prepare('SELECT id,username,email,role,xp,bio,avatar,status,created_at FROM users WHERE id=?').get(id);
+  const r = db.prepare('SELECT id,username,email,role,xp,bio,avatar,status,created_at,roblox_id,roblox_username,roblox_display,roblox_avatar,roblox_verified,roblox_linked_at FROM users WHERE id=?').get(id);
   if (!r) return null;
-  return { id:r.id, username:r.username, email:r.email, role:r.role, xp:r.xp, bio:r.bio, avatar:r.avatar, status:r.status, created_at:r.created_at, level: level(r.xp), ok: true };
+  return { id:r.id, username:r.username, email:r.email, role:r.role, xp:r.xp, bio:r.bio, avatar:r.avatar, status:r.status, created_at:r.created_at, roblox_id:r.roblox_id||0, roblox_username:r.roblox_username||'', roblox_display:r.roblox_display||'', roblox_avatar:r.roblox_avatar||'', roblox_verified:r.roblox_verified||0, roblox_linked_at:r.roblox_linked_at||0, level: level(r.xp), ok: true };
 }
 const err = (m) => ({ ok:false, error:m || 'Hata' });
 function newSession(uid) { const t = crypto.randomBytes(24).toString('hex'); db.prepare('INSERT INTO sessions(token,user_id,created_at) VALUES(?,?,?)').run(t, uid, Date.now()); return t; }
@@ -193,6 +227,89 @@ function api(req, res, route, body) {
     db.prepare('INSERT INTO error_logs(message,stack,url,user_id,created_at) VALUES(?,?,?,?,?)')
       .run(String(body.message || '').slice(0, 500), String(body.stack || '').slice(0, 4000), String(body.url || '').slice(0, 500), Number(body.user_id) || 0, Date.now());
     return send({ ok:true });
+  }
+  if (route === 'roblox/status') {
+    return send({ ok: true, oauth: ROBLOX_OAUTH });
+  }
+  if (route === 'roblox/resolve') {
+    if (!sess) return send(err('Oturum gerekli'));
+    (async () => { try { const r = await rbResolve(body.username); send({ ok: true, roblox: { id: r.id, name: r.name, display: r.display, avatar: rbAvatarUrl(r.id) } }); } catch (e) { send(err(e.message)); } })();
+    return;
+  }
+  if (route === 'roblox/link') {
+    if (!sess) return send(err('Oturum gerekli'));
+    (async () => {
+      try {
+        const r = await rbResolve(body.username);
+        const other = db.prepare('SELECT id FROM users WHERE roblox_id=? AND id!=?').get(r.id, sess.id);
+        if (other) return send(err('Bu Roblox hesabı başka bir GAMEVAULT hesabına bağlı.'));
+        const code = rbSaveLink(sess.id, r, false);
+        send({ ok: true, code, roblox: { id: r.id, name: r.name, display: r.display, avatar: rbAvatarUrl(r.id), verified: 0 } });
+      } catch (e) { send(err(e.message)); }
+    })();
+    return;
+  }
+  if (route === 'roblox/verify') {
+    if (!sess) return send(err('Oturum gerekli'));
+    (async () => {
+      try {
+        const u = db.prepare('SELECT roblox_id,roblox_code,roblox_verified FROM users WHERE id=?').get(sess.id);
+        if (!u || !u.roblox_id) return send(err('Önce Roblox hesabını bağla.'));
+        if (u.roblox_verified) return send({ ok: true, verified: true });
+        if (!u.roblox_code) return send(err('Doğrulama kodu bulunamadı; hesabı yeniden bağla.'));
+        const info = await rbJson('https://users.roblox.com/v1/users/' + encodeURIComponent(u.roblox_id));
+        if (String(info.description || '').includes(u.roblox_code)) {
+          db.prepare('UPDATE users SET roblox_verified=1, roblox_code=? WHERE id=?').run('', sess.id);
+          return send({ ok: true, verified: true });
+        }
+        send(err('Kod Roblox profil açıklamasında bulunamadı. Kodu ekleyip kaydettikten sonra tekrar dene.'));
+      } catch (e) { send(err(e.message)); }
+    })();
+    return;
+  }
+  if (route === 'roblox/unlink') {
+    if (!sess) return send(err('Oturum gerekli'));
+    db.prepare("UPDATE users SET roblox_id=0, roblox_username='', roblox_display='', roblox_avatar='', roblox_verified=0, roblox_code='', roblox_linked_at=0 WHERE id=?").run(sess.id);
+    return send({ ok: true });
+  }
+  if (route === 'roblox/start') {
+    if (!ROBLOX_OAUTH) return send(err('Roblox OAuth yapılandırılmamış (ROBLOX_CLIENT_ID / SECRET / REDIRECT_URI).'));
+    const sess2 = sess || sessionUser(new URL(req.url, 'http://x').searchParams.get('token') || '');
+    if (!sess2) return send(err('Oturum gerekli'));
+    const st = crypto.randomBytes(16).toString('hex');
+    rbStates.set(st, { uid: sess2.id, exp: Date.now() + 600000 });
+    const qs = new URLSearchParams({ client_id: ROBLOX_CLIENT_ID, redirect_uri: ROBLOX_REDIRECT_URI, response_type: 'code', scope: 'openid profile', state: st });
+    res.writeHead(302, { location: 'https://apis.roblox.com/oauth/v1/authorize?' + qs.toString() });
+    return res.end();
+  }
+  if (route === 'roblox/callback') {
+    const qs = new URL(req.url, 'http://x').searchParams;
+    const st = rbStates.get(qs.get('state') || '');
+    if (st) rbStates.delete(qs.get('state'));
+    const fail = (m) => { res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }); res.end('<meta charset="utf-8"><p>Roblox bağlantısı başarısız: ' + String(m || 'bilinmeyen hata') + '</p><p><a href="/">GAMEVAULT\'a dön</a></p>'); };
+    if (!ROBLOX_OAUTH) return fail('OAuth yapılandırılmamış');
+    if (!st || st.exp < Date.now()) return fail('Bağlantı süresi doldu, tekrar dene');
+    if (qs.get('error')) return fail(qs.get('error'));
+    const code = qs.get('code');
+    if (!code) return fail('kod yok');
+    (async () => {
+      try {
+        const basic = Buffer.from(ROBLOX_CLIENT_ID + ':' + ROBLOX_CLIENT_SECRET).toString('base64');
+        const form = new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: ROBLOX_REDIRECT_URI });
+        const tok = await rbJson('https://apis.roblox.com/oauth/v1/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + basic }, body: form.toString() });
+        const info = await rbJson('https://apis.roblox.com/oauth/v1/userinfo', { headers: { authorization: 'Bearer ' + tok.access_token } });
+        const rid = Number(info.sub);
+        const uname = String(info.preferred_username || info.nickname || info.name || '').replace(/[^A-Za-z0-9_]/g, '').slice(0, 20);
+        if (!rid || !uname) throw new Error('Roblox profili okunamadı');
+        const other = db.prepare('SELECT id FROM users WHERE roblox_id=? AND id!=?').get(rid, st.uid);
+        if (other) throw new Error('Bu Roblox hesabı başka bir GAMEVAULT hesabına bağlı');
+        rbSaveLink(st.uid, { id: rid, name: uname, display: String(info.name || uname), avatar: String(info.picture || rbAvatarUrl(rid)) }, true);
+        const origin = new URL(ROBLOX_REDIRECT_URI).origin;
+        res.writeHead(302, { location: origin + '/#/settings?roblox=ok' });
+        res.end();
+      } catch (e) { fail(e.message); }
+    })();
+    return;
   }
   if (route === 'health') {
     return send({ ok:true, users: db.prepare('SELECT COUNT(*) c FROM users').get().c, games: db.prepare('SELECT COUNT(*) c FROM games').get().c, trades: db.prepare('SELECT COUNT(*) c FROM trade_listings').get().c });

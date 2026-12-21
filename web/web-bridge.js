@@ -73,7 +73,7 @@
   function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 150); }
 
   var SCHEMA = [
-    "CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'user', xp INTEGER DEFAULT 0, bio TEXT DEFAULT '', avatar TEXT DEFAULT '#DC2626', status TEXT DEFAULT 'active', created_at INTEGER)",
+    "CREATE TABLE users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'user', xp INTEGER DEFAULT 0, bio TEXT DEFAULT '', avatar TEXT DEFAULT '#DC2626', status TEXT DEFAULT 'active', created_at INTEGER, roblox_id INTEGER DEFAULT 0, roblox_username TEXT DEFAULT '', roblox_display TEXT DEFAULT '', roblox_avatar TEXT DEFAULT '', roblox_verified INTEGER DEFAULT 0, roblox_code TEXT DEFAULT '', roblox_linked_at INTEGER DEFAULT 0)",
     "CREATE TABLE games(id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, description TEXT, platform TEXT, category TEXT, tags TEXT, cover TEXT, color TEXT, rating REAL DEFAULT 0)",
     "CREATE TABLE guides(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, title TEXT, content TEXT, cover TEXT, status TEXT DEFAULT 'pending', views INTEGER DEFAULT 0, created_at INTEGER)",
     "CREATE TABLE posts(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, type TEXT, text TEXT, image TEXT, created_at INTEGER)",
@@ -139,7 +139,7 @@
 
   function err(m) { return JSON.stringify({ ok: false, error: m || "Hata" }); }
   function userObj(id) {
-    var rows = JSON.parse(q("SELECT id,username,email,role,xp,bio,avatar,status,created_at FROM users WHERE id=?", JSON.stringify([id])));
+    var rows = JSON.parse(q("SELECT id,username,email,role,xp,bio,avatar,status,created_at,roblox_id,roblox_username,roblox_display,roblox_avatar,roblox_verified,roblox_code,roblox_linked_at FROM users WHERE id=?", JSON.stringify([id])));
     var u = rows[0]; if (!u) return null;
     u.level = parseInt(level(u.xp), 10);
     return u;
