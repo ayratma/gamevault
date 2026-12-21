@@ -157,7 +157,7 @@
       if (!/^[A-Za-z0-9_]{3,20}$/.test(rbn)) return err("Roblox kullanıcı adı zorunlu (3-20 karakter; harf, rakam, alt çizgi).");
       var ex = JSON.parse(q("SELECT id FROM users WHERE username=? OR email=?", JSON.stringify([u, e])));
       if (ex.length) return err("Bu kullanıcı adı veya e-posta zaten kayıtlı.");
-      var code = "GV-" + ("000000" + (Math.random() * 0xFFFFFF | 0).toString(16).toUpperCase()).slice(-6);
+      var code = "GV_" + ("000000" + (Math.random() * 0xFFFFFF | 0).toString(16).toUpperCase()).slice(-6);
       db.run("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_username,roblox_display,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?)", [u, e, sha256(e + p), Date.now(), rbn, rbn, code, Date.now()]);
       var id = JSON.parse(q("SELECT id FROM users WHERE email=?", JSON.stringify([e])))[0].id;
       setUid(id);

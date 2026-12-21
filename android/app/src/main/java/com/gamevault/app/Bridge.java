@@ -111,7 +111,7 @@ public class Bridge {
             Cursor c = db.rawQuery("SELECT id FROM users WHERE username=? OR email=?", new String[]{username, email});
             if (c.moveToNext()) { c.close(); return err("Bu kullanıcı adı veya e-posta zaten kayıtlı."); }
             c.close();
-            String code = "GV-" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+            String code = "GV_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
             long now = System.currentTimeMillis();
             db.execSQL("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_username,roblox_display,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?)",
                     new Object[]{username, email, sha(email + password), now, rbn, rbn, code, now});

@@ -42,7 +42,7 @@ async function rbResolve(username) {
 function rbAvatarUrl(id) { return 'https://www.roblox.com/headshot-thumbnail/image?userId=' + encodeURIComponent(id) + '&width=150&height=150&format=png'; }
 function rbSaveLink(uid, r, verified) {
   const now = Date.now();
-  const code = 'GV-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+  const code = 'GV_' + crypto.randomBytes(3).toString('hex').toUpperCase();
   db.prepare('UPDATE users SET roblox_id=?, roblox_username=?, roblox_display=?, roblox_avatar=?, roblox_verified=?, roblox_code=?, roblox_linked_at=? WHERE id=?')
     .run(r.id, r.name, r.display, r.avatar || rbAvatarUrl(r.id), verified ? 1 : 0, verified ? '' : code, now, uid);
   return verified ? '' : code;
@@ -183,7 +183,7 @@ function api(req, res, route, body) {
         try { r = await rbResolve(rbn); }
         catch (e) { if (/bulunamadı/.test(e.message)) return send(err('Roblox hesabı bulunamadı. Kullanıcı adını kontrol et.')); }
         if (r && db.prepare('SELECT id FROM users WHERE roblox_id=?').get(r.id)) return send(err('Bu Roblox hesabı başka bir GAMEVAULT hesabına bağlı.'));
-        const code = 'GV-' + crypto.randomBytes(3).toString('hex').toUpperCase();
+        const code = 'GV_' + crypto.randomBytes(3).toString('hex').toUpperCase();
         const now = Date.now();
         const info = db.prepare("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at,roblox_id,roblox_username,roblox_display,roblox_avatar,roblox_verified,roblox_code,roblox_linked_at) VALUES(?,?,?,'user',0,'','#DC2626',?,?,?,?,?,0,?,?)")
           .run(username, email, sha(email + password), now, r ? r.id : 0, r ? r.name : rbn, r ? r.display : rbn, r ? rbAvatarUrl(r.id) : '', code, now);
@@ -336,7 +336,7 @@ function api(req, res, route, body) {
           let info;
           try { info = await rbJson('https://users.roblox.com/v1/users/' + encodeURIComponent(u.roblox_id)); }
           catch (e) { return send(err('Roblox profili okunamadı: ' + e.message)); }
-          const v = await aiVerify('roblox', { username: u.roblox_username, code: u.roblox_code, description: info.description || '', created: info.created || '' });
+          const v = await aiVerify('roblox', { username: u.roblox_username, code: u.roblox_code, description: info.description || '', displayName: info.displayName || '', created: info.created || '' });
           if (v.verified) db.prepare('UPDATE users SET roblox_verified=1, roblox_code=? WHERE id=?').run('', sess.id);
           db.prepare('INSERT INTO ai_verifications(user_id,kind,target,score,verdict,risk,reasons,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
             .run(sess.id, 'roblox', '@' + u.roblox_username, v.score, v.verified ? 'verified' : 'rejected', v.risk, JSON.stringify(v.reasons), v.source, Date.now());
@@ -391,17 +391,19 @@ function localAI(q) {
 }
 
 const AI_SCAM_RE = /(iban|papara|havale|eft|\btl\b|\btry\b|usd|dolar|euro|para|ödeme|odeme|kredi kart|discord\.gg|discord\.com|t\.me|whatsapp|instagram|telegram|bedava|free|robux|bakiye|link|https?:\/\/|şifre|sifre|parola|çalıntı|calinti|steam|satın al|satin al)/i;
+function rbNorm(s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+function rbCodeMatch(text, code) { const c = rbNorm(code); return !!c && rbNorm(text).includes(c); }
 function localVerify(kind, data) {
   if (kind === 'roblox') {
     const code = String(data.code || '').trim();
     const desc = String(data.description || '');
-    const found = !!code && desc.includes(code);
+    const disp = String(data.displayName || '');
+    const found = !!code && (rbCodeMatch(disp, code) || rbCodeMatch(desc, code));
     let score = found ? 75 : 25;
     const reasons = [];
-    if (found) reasons.push('Doğrulama kodu Roblox profil açıklamasında bulundu.');
-    else reasons.push('Doğrulama kodu Roblox profil açıklamasında bulunamadı.');
-    if (desc.trim().length > 0) { score += 5; reasons.push('Profil açıklaması dolu.'); }
-    else reasons.push('Profil açıklaması boş.');
+    if (found) reasons.push('Doğrulama kodu Roblox görünen adında bulundu.');
+    else reasons.push('Doğrulama kodu Roblox görünen adında bulunamadı (Görünen Ad: ' + (disp || '-') + ').');
+    if (!desc.trim()) reasons.push('Profil açıklaması boş (Roblox API açıklamayı paylaşmıyor olabilir).');
     if (data.created) {
       const days = Math.max(0, Math.floor((Date.now() - new Date(data.created).getTime()) / 86400000));
       if (days >= 30) { score += 15; reasons.push('Roblox hesabı ' + days + ' gündür aktif.'); }
@@ -434,7 +436,7 @@ async function aiVerify(kind, data) {
   try {
     const base = String(process.env.GV_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
     const model = process.env.GV_AI_MODEL || 'gpt-4o-mini';
-    const sys = 'Sen GAMEVAULT oyun takas platformunun doğrulama motorusun. Sadece geçerli JSON döndür: {"verified":boolean,"score":0-100,"risk":"low|medium|high","reasons":["kısa Türkçe gerekçe"]}. Roblox doğrulamasında kullanıcının profil açıklamasında doğrulama kodu geçiyorsa verified=true olmalı; kod yoksa false. Takas doğrulamasında dolandırıcılık, dış platform/ödeme yönlendirmesi (IBAN, Papara, Discord, TL, link vb.) varsa risk yüksek ve verified=false olmalı. Sitede para yoktur; sadece MM2 eşya takası geçerlidir.';
+    const sys = 'Sen GAMEVAULT oyun takas platformunun doğrulama motorusun. Sadece geçerli JSON döndür: {"verified":boolean,"score":0-100,"risk":"low|medium|high","reasons":["kısa Türkçe gerekçe"]}. Roblox doğrulamasında kullanıcının görünen adında (displayName) veya profil açıklamasında doğrulama kodu geçiyorsa verified=true olmalı; kod yoksa false. Roblox API açıklama döndürmeyebilir; bu normaldir, görünen ada bak. Takas doğrulamasında dolandırıcılık, dış platform/ödeme yönlendirmesi (IBAN, Papara, Discord, TL, link vb.) varsa risk yüksek ve verified=false olmalı. Sitede para yoktur; sadece MM2 eşya takası geçerlidir.';
     const r = await fetch(base + '/chat/completions', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
