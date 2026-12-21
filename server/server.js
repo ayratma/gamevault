@@ -27,7 +27,6 @@ const sha = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE, email TEXT UNIQUE, pass TEXT, role TEXT DEFAULT 'user', xp INTEGER DEFAULT 0, bio TEXT DEFAULT '', avatar TEXT DEFAULT '#DC2626', status TEXT DEFAULT 'active', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS games(id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE, name TEXT, description TEXT, platform TEXT, category TEXT, tags TEXT, cover TEXT, color TEXT, rating REAL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS listings(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, title TEXT, description TEXT, price REAL, category TEXT, delivery TEXT, status TEXT DEFAULT 'active', image TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS guides(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, title TEXT, content TEXT, cover TEXT, status TEXT DEFAULT 'pending', views INTEGER DEFAULT 0, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS posts(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, game_id INTEGER, type TEXT, text TEXT, image TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS comments(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, target_type TEXT, target_id INTEGER, text TEXT, created_at INTEGER);
@@ -41,15 +40,12 @@ CREATE TABLE IF NOT EXISTS tournament_players(id INTEGER PRIMARY KEY AUTOINCREME
 CREATE TABLE IF NOT EXISTS achievements(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, icon TEXT, xp INTEGER);
 CREATE TABLE IF NOT EXISTS user_achievements(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, achievement_id INTEGER, created_at INTEGER, UNIQUE(user_id,achievement_id));
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY AUTOINCREMENT, reporter_id INTEGER, target_type TEXT, target_id INTEGER, reason TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
-CREATE TABLE IF NOT EXISTS transactions(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, listing_id INTEGER, amount REAL, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS admin_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER, action TEXT, detail TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS favorites(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, target_type TEXT, target_id INTEGER, UNIQUE(user_id,target_type,target_id));
 CREATE TABLE IF NOT EXISTS news(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS clans(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT, owner_id INTEGER, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS clan_members(id INTEGER PRIMARY KEY AUTOINCREMENT, clan_id INTEGER, user_id INTEGER, UNIQUE(clan_id,user_id));
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
-CREATE TABLE IF NOT EXISTS wallet(user_id INTEGER PRIMARY KEY, balance REAL DEFAULT 0);
-CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, listing_id INTEGER, buyer_id INTEGER, seller_id INTEGER, amount REAL, status TEXT DEFAULT 'escrow', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS error_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, message TEXT, stack TEXT, url TEXT, user_id INTEGER, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS trade_listings(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, item_have TEXT, item_want TEXT, rarity TEXT, description TEXT, status TEXT DEFAULT 'open', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS trade_offers(id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER, from_id INTEGER, to_id INTEGER, give_item TEXT, want_item TEXT, note TEXT, status TEXT DEFAULT 'pending', created_at INTEGER);
@@ -165,7 +161,6 @@ function api(req, res, route, body) {
       if (db.prepare('SELECT id FROM users WHERE username=? OR email=?').get(username, email)) return send(err('Bu kullanıcı adı veya e-posta zaten kayıtlı.'));
       const info = db.prepare("INSERT INTO users(username,email,pass,role,xp,bio,avatar,created_at) VALUES(?,?,?,'user',0,'','#DC2626',?)").run(username, email, sha(email + password), Date.now());
       const id = Number(info.lastInsertRowid);
-      db.prepare('INSERT OR IGNORE INTO wallet(user_id,balance) VALUES(?,0)').run(id);
       db.prepare('INSERT INTO notifications(user_id,type,text,read,created_at) VALUES(?,?,?,0,?)').run(id, 'sistem', "GAMEVAULT'a hoş geldin! Profilini tamamlamayı unutma.", Date.now());
       const t = newSession(id);
       return send({ ...userObj(id), token: t });
@@ -218,7 +213,7 @@ function api(req, res, route, body) {
     return send({ ok:true });
   }
   if (route === 'health') {
-    return send({ ok:true, users: db.prepare('SELECT COUNT(*) c FROM users').get().c, games: db.prepare('SELECT COUNT(*) c FROM games').get().c, listings: db.prepare('SELECT COUNT(*) c FROM listings').get().c });
+    return send({ ok:true, users: db.prepare('SELECT COUNT(*) c FROM users').get().c, games: db.prepare('SELECT COUNT(*) c FROM games').get().c, trades: db.prepare('SELECT COUNT(*) c FROM trade_listings').get().c });
   }
   return send({ ok:false, error:'bilinmeyen uçnokta' }, 404);
 }
@@ -227,8 +222,8 @@ function api(req, res, route, body) {
 function localAI(q) {
   var t = String(q || '').toLocaleLowerCase('tr');
   var has = function () { for (var i = 0; i < arguments.length; i++) if (t.indexOf(arguments[i]) >= 0) return true; return false; };
-  if (!t.trim()) return 'Bir soru yaz; örneğin: "Güvenli takas nasıl çalışır?", "XP nasıl kazanırım?", "İlan nasıl açarım?"';
-  if (has('merhaba', 'selam', 'günaydın', 'iyi akşam', 'hey', 'alo')) return 'Merhaba! Ben GAMEVAULT asistanı. Oyunlar, pazar, güvenli takas, XP ve site kullanımı hakkında yardımcı olabilirim.';
+  if (!t.trim()) return 'Bir soru yaz; örneğin: "MM2 değerleri nasıl çalışır?", "XP nasıl kazanırım?", "Takas nasıl yapılır?"';
+  if (has('merhaba', 'selam', 'günaydın', 'iyi akşam', 'hey', 'alo')) return 'Merhaba! Ben GAMEVAULT asistanı. MM2 takas, eşya değerleri, XP ve site kullanımı hakkında yardımcı olabilirim. Bu sitede para kullanılmaz; yalnızca eşya takası yapılır.';
   if (has('hata', 'bug', 'çalışmıyor', 'bozuk', 'açılmıyor', 'donuyor', 'no such', 'undefined', 'null', 'sqlite', 'network', 'fetch', 'failed', 'error', 'stack')) {
     var tips = ['Sayfayı yenileyip tekrar dene (uygulamada menüden çıkıp aç).', 'Giriş oturumunun geçerli olduğundan emin ol; gerekliyse çıkış yapıp yeniden giriş yap.', 'İnternet/sunucu bağlantısını kontrol et; uygulama sunucuya ulaşamazsa çevrimdışı moda geçer.', 'Emin değilsen hata metnini yönetici panelindeki İzleme sekmesinden kontrol et.'];
     if (has('no such column', 'no such table')) tips.unshift('Veritabanı şeması eski görünüyor. Uygulamayı güncelle veya yöneticiden tablo/şema güncellemesini iste.');
@@ -236,10 +231,10 @@ function localAI(q) {
     if (has('token', 'oturum', '401', '403', 'giriş')) tips.unshift('Oturum süresi dolmuş olabilir: çıkış → yeniden giriş dene.');
     return 'Olası hata analizi:\n• ' + tips.join('\n• ');
   }
-  if (has('takas', 'emanet', 'escrow', 'iade', 'itiraz', 'sorun bildir', 'satın alma', 'satın al')) return 'Güvenli takas (emanet):\n1) Alıcı ödemeyi yapar, para emanette tutulur.\n2) Satıcı ürün/hizmeti teslim eder.\n3) Alıcı "Teslim Aldım" derse satıcıya aktarılır (%10 komisyon kesilir).\n4) Teslim edilmezse alıcı "İptal" ile iade alır veya "Sorun Bildir" ile itiraz açar; yönetim Emanet sekmesinden serbest bırakır ya da iade eder.\nAyrıntılar: Cüzdan → Güvenli takas kuralları.';
-  if (has('komisyon', 'kesinti', 'ücret', 'ücreti')) return 'Başarılı satışta satıcıdan %10 hizmet bedeli kesilir; alıcıdan ek ücret alınmaz. İade edilen siparişte kesinti yapılmaz.';
-  if (has('xp', 'seviye', 'level', 'puan', 'rütbe')) return 'XP kazanma yolları: ilan oluşturma +20, rehber onayı +100, yorum +5, beğeni +2, günlük giriş +10, turnuvaya katılım +100, birini takip +10, klan kurma +25. Seviyen XP arttıkça yükselir.';
-  if (has('ilan', 'satış', 'satmak', 'pazar', 'marketplace')) return 'İlan açmak için: Pazar → "+ İlan Oluştur" → başlık, açıklama, fiyat, kategori, oyun ve teslimat yöntemini gir → "İlanı Yayınla". Yayınlamak +20 XP kazandırır. Çalıntı hesap ve yetkisiz satış yasaktır.';
+  if (has('mm2', 'murder mystery', 'bıçak', 'bicak', 'kılıç', 'kilic', 'godly', 'chroma', 'luger', 'değer', 'deger', 'value', 'fiyat')) return 'MM2 değerleri: MM2 Takas → Değer Listesi sekmesinde 360+ eşyanın güncel topluluk değeri (Supreme Values / MM2Values referansı) listelenir. İlan açarken veya teklif verirken eşya adını listeden seçersen değer otomatik hesaplanır; tekliflerde “Dengeli takas / Sunulan +X değer” karşılaştırması görünür. Değerler yaklaşık referanstır.';
+  if (has('takas', 'teklif', 'ilan', 'eşya', 'esya')) return 'MM2 Takas: MM2 Takas sayfasından verdiğin ve istediğin eşyayı yazarak ilan açabilirsin (+15 XP). Bir ilana teklif gönderdiğinde (+5 XP) teklifin altında özel bir sohbet açılır. İlan sahibi teklifi kabul edince iki taraf da “Takası Tamamla” ile takası bitirebilir (+30 XP). Para kullanılmaz; yalnızca eşya değiş tokuş edilir.';
+  if (has('para', 'ödeme', 'odeme', 'bakiye', 'yükle', 'yukle', 'iyzico', 'stripe', 'kart', 'cüzdan', 'cuzdan', 'emanet', 'escrow', 'komisyon', 'kesinti', 'ücret', 'ucret', 'satın al', 'satin al', 'satış', 'satis', 'satmak', 'pazar', 'marketplace')) return 'Bu sitede para, cüzdan, emanet, komisyon veya satın alma yoktur. Tüm işlemler MM2 eşya takasıyla yapılır: ilan aç → teklif gönder → sohbette anlaş → takası tamamla.';
+  if (has('xp', 'seviye', 'level', 'puan', 'rütbe')) return 'XP kazanma yolları: takas ilanı +15, teklif +5, tamamlanan takas +30, rehber onayı +100, yorum +5, beğeni +2, günlük giriş +10, turnuvaya katılım +100, birini takip +10, klan kurma +25. Seviyen XP arttıkça yükselir.';
   if (has('rehber', 'guide', 'makale')) return 'Rehber yazmak için: Rehberler → "+ Rehber Yaz" → oyun seç, başlık ve içerik yaz → gönder. Yönetici onayından sonra yayınlanır ve +100 XP kazanırsın.';
   if (has('turnuva', 'tournament')) return 'Turnuvalar sayfasından aktif turnuvaya katılabilirsin; katılım +100 XP verir. Kurallar ve ödül turnuva detayında yazar.';
   if (has('klan', 'clan')) return 'Klanlar sayfasından klan kurabilir (+25 XP) veya mevcut bir klana katılabilirsin.';
@@ -247,11 +242,10 @@ function localAI(q) {
   if (has('şifre', 'parola', 'password', 'hesap')) return 'Şifre değiştirmek için Ayarlar → Güvenlik bölümünü kullan. Mevcut şifreni bilmiyorsan yöneticiyle iletişime geç.';
   if (has('window', 'pencere', 'bilgisayar', 'pc', 'masaüstü')) return 'Windows sürümü: GitHub Releases sayfasından gamevault-windows.zip dosyasını indir, klasöre çıkar ve GAMEVAULT.bat dosyasını çalıştır. Tarayıcıda yerel sunucu (127.0.0.1:8090) açılır, veriler bilgisayarında saklanır.';
   if (has('android', 'apk', 'telefon', 'mobil', 'kurulum')) return 'Android kurulumu: Releases sayfasından app-release.apk indir, aç ve "bilinmeyen kaynaklara izin ver" uyarısını onayla. Uygulama çevrimdışı da çalışır; sunucu adresi ayarlıysa canlı verileri kullanır.';
-  if (has('ödeme', 'para', 'bakiye', 'yükle', 'iyzico', 'stripe', 'kart')) return 'Cüzdan → Bakiye Yükle ile bakiye ekleyebilirsin. Şu an test/sandbox modu etkin: gerçek para çekilmez. Gerçek ödeme için iyzico/Stripe anahtarları sunucuda yapılandırılmalıdır.';
-  if (has('güvenlik', 'dolandır', 'çalıntı', 'yasak', 'kural')) return 'Yasaklar: çalıntı hesap, yetkisiz hesap/içerik satışı, dolandırıcılık ve oyun kullanım şartlarına aykırı ilanlar. Tespit edilirse içerik kaldırılır, hesap kapatılır. Alışverişlerini yalnızca emanet sistemi üzerinden yap.';
-  if (has('admin', 'yönetici', 'panel', 'moderasyon')) return 'Yönetici panelinde kullanıcılar, içerik/rehber onayı, şikâyetler, emanet işlemleri, canlı hata izleme, işlem kayıtları ve site ayarları bulunur.';
+    if (has('güvenlik', 'dolandır', 'çalıntı', 'yasak', 'kural')) return 'Yasaklar: çalıntı hesap/eşya, dolandırıcılık ve oyun kurallarına aykırı takaslar. Tespit edilirse içerik kaldırılır, hesap kapatılır. Takas öncesi eşya adlarını ve değerleri kontrol et, sohbeti site üzerinden yürüt.';
+  if (has('admin', 'yönetici', 'panel', 'moderasyon')) return 'Yönetici panelinde kullanıcılar, içerik/rehber onayı, şikâyetler, canlı hata izleme, işlem kayıtları ve site ayarları bulunur.';
   if (has('ai', 'yapay zeka', 'asistan', 'bot')) return 'Ben GAMEVAULT asistanıyım. API anahtarı tanımlıysa gelişmiş dil modeliyle, tanımlı değilse yerleşik bilgi tabanıyla yanıt veririm. Hata metnini yazarsan olası nedenini ve çözümünü söyleyebilirim.';
-  return 'Bunu tam anlayamadım. Şunları deneyebilirsin: "Güvenli takas nasıl çalışır?", "Komisyon ne kadar?", "XP nasıl kazanırım?", "İlan nasıl açarım?", "Hata alıyorum: <hata metni>", "Windows sürümü nasıl kurulur?"';
+  return 'Bunu tam anlayamadım. Şunları deneyebilirsin: "MM2 değerleri nasıl çalışır?", "Takas nasıl yapılır?", "XP nasıl kazanırım?", "Hata alıyorum: <hata metni>", "Windows sürümü nasıl kurulur?"';
 }
 
 async function aiHandler(req, res, body) {
@@ -264,7 +258,7 @@ async function aiHandler(req, res, body) {
   }
   const base = String(process.env.GV_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
   const model = process.env.GV_AI_MODEL || 'gpt-4o-mini';
-  const sys = 'Sen GAMEVAULT oyun platformunun Türkçe asistanısın. Kısa, net ve güvenli yanıt ver. Çalıntı hesap, yetkisiz hesap/içerik satışı veya dolandırıcılık isteklerini nazikçe reddet. Takas kuralları: %10 satıcı komisyonu, emanet sistemi, teslim onayı ve itiraz süreci.';
+  const sys = 'Sen GAMEVAULT oyun platformunun Türkçe asistanısın. Kısa, net ve güvenli yanıt ver. Çalıntı hesap, yetkisiz hesap/içerik satışı veya dolandırıcılık isteklerini nazikçe reddet. Sitede para, cüzdan veya emanet yoktur; tüm işlemler MM2 eşya takasıdır (ilan → teklif → sohbet → takası tamamla). Eşya değerleri Değer Listesi\'ndeki topluluk verilerine dayanır.';
   const msgs = msgs0;
   if (!msgs.length) return send({ ok:false, error:'Mesaj gerekli.' }, 400);
   try {

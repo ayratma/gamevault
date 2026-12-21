@@ -1,7 +1,7 @@
 {
-  "name": "GAMEVAULT — Oyun Dünyasının Merkezi",
+  "name": "GAMEVAULT — MM2 Takas Merkezi",
   "short_name": "GAMEVAULT",
-  "description": "Oyunlar, rehberler, pazar, güvenli takas ve topluluk.",
+  "description": "Murder Mystery 2 eşya takası, güncel değer listesi ve topluluk.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
