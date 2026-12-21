@@ -83,6 +83,7 @@ CREATE TABLE IF NOT EXISTS trade_listings(id INTEGER PRIMARY KEY AUTOINCREMENT, 
 CREATE TABLE IF NOT EXISTS trade_offers(id INTEGER PRIMARY KEY AUTOINCREMENT, trade_id INTEGER, from_id INTEGER, to_id INTEGER, give_item TEXT, want_item TEXT, note TEXT, status TEXT DEFAULT 'pending', created_at INTEGER);
 CREATE TABLE IF NOT EXISTS trade_messages(id INTEGER PRIMARY KEY AUTOINCREMENT, offer_id INTEGER, from_id INTEGER, to_id INTEGER, text TEXT, created_at INTEGER);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER, created_at INTEGER);
+CREATE TABLE IF NOT EXISTS ai_verifications(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, target TEXT, score INTEGER, verdict TEXT, risk TEXT, reasons TEXT, source TEXT, created_at INTEGER);
 `;
 db.exec(SCHEMA);
 /* eski veritabanları için Roblox alanları */
@@ -323,6 +324,36 @@ function api(req, res, route, body) {
     })();
     return;
   }
+  if (route === 'verify') {
+    (async () => {
+      try {
+        const kind = String(body.kind || '');
+        if (kind === 'roblox') {
+          if (!sess) return send(err('Oturum gerekli'));
+          const u = db.prepare('SELECT roblox_id,roblox_username,roblox_code,roblox_verified FROM users WHERE id=?').get(sess.id);
+          if (!u || !u.roblox_id) return send(err('Önce Roblox hesabını bağla.'));
+          if (u.roblox_verified) return send({ ok: true, verified: true, score: 100, risk: 'low', reasons: ['Roblox hesabı zaten doğrulanmış.'], source: 'cache' });
+          let info;
+          try { info = await rbJson('https://users.roblox.com/v1/users/' + encodeURIComponent(u.roblox_id)); }
+          catch (e) { return send(err('Roblox profili okunamadı: ' + e.message)); }
+          const v = await aiVerify('roblox', { username: u.roblox_username, code: u.roblox_code, description: info.description || '', created: info.created || '' });
+          if (v.verified) db.prepare('UPDATE users SET roblox_verified=1, roblox_code=? WHERE id=?').run('', sess.id);
+          db.prepare('INSERT INTO ai_verifications(user_id,kind,target,score,verdict,risk,reasons,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+            .run(sess.id, 'roblox', '@' + u.roblox_username, v.score, v.verified ? 'verified' : 'rejected', v.risk, JSON.stringify(v.reasons), v.source, Date.now());
+          return send({ ok: true, ...v });
+        }
+        if (kind === 'trade') {
+          const data = { have: String(body.have || '').slice(0, 120), want: String(body.want || '').slice(0, 120), note: String(body.note || '').slice(0, 600) };
+          const v = await aiVerify('trade', data);
+          if (sess) db.prepare('INSERT INTO ai_verifications(user_id,kind,target,score,verdict,risk,reasons,source,created_at) VALUES(?,?,?,?,?,?,?,?,?)')
+            .run(sess.id, 'trade', (data.have + ' → ' + data.want).slice(0, 160), v.score, v.verified ? 'verified' : 'rejected', v.risk, JSON.stringify(v.reasons), v.source, Date.now());
+          return send({ ok: true, ...v });
+        }
+        send(err('Geçersiz doğrulama türü.'));
+      } catch (e) { send(err(String(e.message))); }
+    })();
+    return;
+  }
   if (route === 'health') {
     return send({ ok:true, users: db.prepare('SELECT COUNT(*) c FROM users').get().c, games: db.prepare('SELECT COUNT(*) c FROM games').get().c, trades: db.prepare('SELECT COUNT(*) c FROM trade_listings').get().c });
   }
@@ -357,6 +388,71 @@ function localAI(q) {
   if (has('admin', 'yönetici', 'panel', 'moderasyon')) return 'Yönetici panelinde kullanıcılar, içerik/rehber onayı, şikâyetler, canlı hata izleme, işlem kayıtları ve site ayarları bulunur.';
   if (has('ai', 'yapay zeka', 'asistan', 'bot')) return 'Ben GAMEVAULT asistanıyım. API anahtarı tanımlıysa gelişmiş dil modeliyle, tanımlı değilse yerleşik bilgi tabanıyla yanıt veririm. Hata metnini yazarsan olası nedenini ve çözümünü söyleyebilirim.';
   return 'Bunu tam anlayamadım. Şunları deneyebilirsin: "MM2 değerleri nasıl çalışır?", "Takas nasıl yapılır?", "XP nasıl kazanırım?", "Hata alıyorum: <hata metni>", "Windows sürümü nasıl kurulur?"';
+}
+
+const AI_SCAM_RE = /(iban|papara|havale|eft|\btl\b|\btry\b|usd|dolar|euro|para|ödeme|odeme|kredi kart|discord\.gg|discord\.com|t\.me|whatsapp|instagram|telegram|bedava|free|robux|bakiye|link|https?:\/\/|şifre|sifre|parola|çalıntı|calinti|steam|satın al|satin al)/i;
+function localVerify(kind, data) {
+  if (kind === 'roblox') {
+    const code = String(data.code || '').trim();
+    const desc = String(data.description || '');
+    const found = !!code && desc.includes(code);
+    let score = found ? 75 : 25;
+    const reasons = [];
+    if (found) reasons.push('Doğrulama kodu Roblox profil açıklamasında bulundu.');
+    else reasons.push('Doğrulama kodu Roblox profil açıklamasında bulunamadı.');
+    if (desc.trim().length > 0) { score += 5; reasons.push('Profil açıklaması dolu.'); }
+    else reasons.push('Profil açıklaması boş.');
+    if (data.created) {
+      const days = Math.max(0, Math.floor((Date.now() - new Date(data.created).getTime()) / 86400000));
+      if (days >= 30) { score += 15; reasons.push('Roblox hesabı ' + days + ' gündür aktif.'); }
+      else { score += Math.floor(days / 2); reasons.push('Roblox hesabı yeni (' + days + ' gün).'); }
+    }
+    if (AI_SCAM_RE.test(desc)) { score -= 30; reasons.push('Profil açıklamasında dış platform/ödeme sinyali var.'); }
+    score = Math.max(0, Math.min(100, score));
+    return { verified: found, score, risk: found ? 'low' : 'high', reasons, source: 'local' };
+  }
+  const text = [data.have, data.want, data.note].map(x => String(x || '')).join(' ');
+  let score = 80;
+  const reasons = [];
+  const bad = text.match(new RegExp(AI_SCAM_RE.source, 'gi')) || [];
+  if (bad.length) {
+    score -= Math.min(60, 25 * bad.length);
+    reasons.push('Şüpheli ifadeler: ' + [...new Set(bad.map(x => x.toLocaleLowerCase('tr')))].slice(0, 5).join(', '));
+  }
+  if (String(data.note || '').length > 500) { score -= 10; reasons.push('Not çok uzun.'); }
+  if (String(data.have || '').trim().length < 2 || String(data.want || '').trim().length < 2) { score -= 20; reasons.push('Eşya adları çok kısa.'); }
+  if (!bad.length) reasons.push('Dış platform/ödeme yönlendirmesi yok.');
+  reasons.push('İşlem MM2 eşya takası formatında.');
+  score = Math.max(0, Math.min(100, score));
+  const risk = score >= 70 ? 'low' : score >= 50 ? 'medium' : 'high';
+  return { verified: risk !== 'high', score, risk, reasons, source: 'local' };
+}
+async function aiVerify(kind, data) {
+  const local = localVerify(kind, data);
+  const key = process.env.GV_AI_API_KEY;
+  if (!key) return local;
+  try {
+    const base = String(process.env.GV_AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+    const model = process.env.GV_AI_MODEL || 'gpt-4o-mini';
+    const sys = 'Sen GAMEVAULT oyun takas platformunun doğrulama motorusun. Sadece geçerli JSON döndür: {"verified":boolean,"score":0-100,"risk":"low|medium|high","reasons":["kısa Türkçe gerekçe"]}. Roblox doğrulamasında kullanıcının profil açıklamasında doğrulama kodu geçiyorsa verified=true olmalı; kod yoksa false. Takas doğrulamasında dolandırıcılık, dış platform/ödeme yönlendirmesi (IBAN, Papara, Discord, TL, link vb.) varsa risk yüksek ve verified=false olmalı. Sitede para yoktur; sadece MM2 eşya takası geçerlidir.';
+    const r = await fetch(base + '/chat/completions', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model, messages: [{ role: 'system', content: sys }, { role: 'user', content: JSON.stringify({ kind, data }) }], max_tokens: 400, temperature: 0 })
+    });
+    const d = await r.json().catch(() => ({}));
+    const txt = (d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content) || '';
+    const m = txt.match(/\{[\s\S]*\}/);
+    const p = m ? JSON.parse(m[0]) : null;
+    if (p && typeof p.score === 'number') {
+      const score = Math.max(0, Math.min(100, Math.round(p.score)));
+      const risk = ['low', 'medium', 'high'].includes(p.risk) ? p.risk : score >= 70 ? 'low' : score >= 50 ? 'medium' : 'high';
+      const verified = kind === 'roblox' ? (!!local.verified && risk !== 'high') : (!!p.verified && risk !== 'high');
+      const reasons = Array.isArray(p.reasons) ? p.reasons.slice(0, 6).map(String) : local.reasons;
+      return { verified, score, risk, reasons, source: 'ai' };
+    }
+  } catch (e) {}
+  return local;
 }
 
 async function aiHandler(req, res, body) {

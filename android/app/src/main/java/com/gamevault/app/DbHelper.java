@@ -31,12 +31,13 @@ public class DbHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE admin_logs(id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER, action TEXT, detail TEXT, created_at INTEGER)");
         db.execSQL("CREATE TABLE favorites(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, target_type TEXT, target_id INTEGER, UNIQUE(user_id,target_type,target_id))");
         db.execSQL("CREATE TABLE news(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT, body TEXT, created_at INTEGER)");
+        db.execSQL("CREATE TABLE ai_verifications(id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT, target TEXT, score INTEGER, verdict TEXT, risk TEXT, reasons TEXT, source TEXT, created_at INTEGER)");
         seed(db);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int old, int nue) {
-        String[] ts = {"users","games","listings","guides","posts","comments","likes","follows","messages","notifications","tournaments","tournament_players","achievements","user_achievements","reports","transactions","admin_logs","favorites","news","clans","clan_members","settings","wallet","orders"};
+        String[] ts = {"users","games","listings","guides","posts","comments","likes","follows","messages","notifications","tournaments","tournament_players","achievements","user_achievements","reports","transactions","admin_logs","favorites","news","clans","clan_members","settings","wallet","orders","ai_verifications"};
         for (String t : ts) db.execSQL("DROP TABLE IF EXISTS " + t);
         onCreate(db);
     }
